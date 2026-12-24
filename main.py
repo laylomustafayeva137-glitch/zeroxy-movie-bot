@@ -139,7 +139,7 @@ async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
 
     await update.message.reply_text(
-        "⚙️ Z E R O X Y  A D M I N  P A N E L",
+        "⚙️ Admin Panelga Xush kelibsiz!",
         reply_markup=admin_keyboard()
     )
 
