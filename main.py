@@ -106,19 +106,19 @@ def save_user(user_id):
 def admin_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(
-            "1. ➕ Kino qo'shish",
+            "➕ Kino qo'shish",
             callback_data="admin_add"
         )],
         [InlineKeyboardButton(
-            "2. 📋 Kinolar ro'yxati",
+            "📋 Kinolar ro'yxati",
             callback_data="admin_movies"
         )],
         [InlineKeyboardButton(
-            "3. 🗑 Kino o'chirish",
+            "🗑 Kino o'chirish",
             callback_data="admin_delete"
         )],
         [InlineKeyboardButton(
-            "4. 📊 Statistika",
+            "📊 Statistika",
             callback_data="admin_stats"
         )]
     ])
