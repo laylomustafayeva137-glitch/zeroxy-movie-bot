@@ -15,12 +15,12 @@ from telegram.ext import (
 # 1. SOZLAMALAR
 # =====================================
 
-TOKEN = "BOT_TOKENINGIZNI_SHU_YERGA"
+TOKEN = "9214560477:AAGRPjqpaUXxeQ4DzZV3GuXyfbb2TuQiGzI"
 ADMIN_ID = 5699975660
 
 # Majburiy obuna
-CHANNEL = ""       # Masalan: @zeroxy_channel
-JOIN_URL = ""      # Kanal havolasi
+CHANNEL = ""       # Masalan: @ZeroxyTV
+JOIN_URL = ""      # https://t.me/ZeroxyTV
 
 DB_NAME = "zeroxy_pro.db"
 
