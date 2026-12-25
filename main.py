@@ -1,4 +1,3 @@
-
 import logging
 import sqlite3
 from datetime import datetime
@@ -147,7 +146,26 @@ def save_user(user_id):
 
 
 # =====================================
-# 3. ADMIN PANEL
+# 3. ASOSIY MENU
+# =====================================
+
+def main_menu_keyboard():
+    return ReplyKeyboardMarkup(
+        [
+            [
+                KeyboardButton("⭐ Sevimlilar"),
+                KeyboardButton("🔔 Obunalarim")
+            ],
+            [
+                KeyboardButton("ℹ️ Yordam")
+            ]
+        ],
+        resize_keyboard=True
+    )
+
+
+# =====================================
+# 4. ADMIN PANEL
 # =====================================
 
 def admin_keyboard():
@@ -185,7 +203,7 @@ def cancel_keyboard():
 
 async def show_admin_panel(message):
     await message.reply_text(
-        "⚙️ Admin Panelga Xush kelibsiz",
+        "⚙️ Admin Panelga Xush Kelibsiz!",
         reply_markup=admin_keyboard()
     )
 
@@ -200,7 +218,7 @@ async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # =====================================
-# 4. MAJBURIY OBUNA
+# 5. MAJBURIY OBUNA
 # =====================================
 
 async def subscribed(user_id, context):
@@ -256,7 +274,7 @@ async def check_sub(update, context):
 
 
 # =====================================
-# 5. START
+# 6. START
 # =====================================
 
 async def start(update, context):
@@ -270,12 +288,13 @@ async def start(update, context):
     await update.message.reply_text(
         "🎬 Assalomu alaykum!\n\n"
         "Kino kodi yoki nomini yuboring.\n"
-        "Kerakli filmingizni topib beramiz."
+        "Kerakli filmingizni topib beramiz.",
+        reply_markup=main_menu_keyboard()
     )
 
 
 # =====================================
-# 6. KINO QO'SHISH
+# 7. KINO QO'SHISH
 # =====================================
 
 async def begin_add(query, context):
@@ -289,7 +308,7 @@ async def begin_add(query, context):
 
 
 # =====================================
-# 7. KINO TAHRIRLASH
+# 8. KINO TAHRIRLASH
 # =====================================
 
 async def show_edit_list(query):
@@ -364,7 +383,7 @@ async def begin_edit_episode(query, context, movie_id):
 
 
 # =====================================
-# 8. MATNLARNI QABUL QILISH
+# 9. MATNLARNI QABUL QILISH
 # =====================================
 
 async def process_admin_text(update, context):
@@ -598,7 +617,7 @@ async def process_admin_text(update, context):
 
 
 # =====================================
-# 9. VIDEO QABUL QILISH
+# 10. VIDEO QABUL QILISH
 # =====================================
 
 async def receive_video(update, context):
@@ -709,7 +728,7 @@ async def receive_video(update, context):
 
 
 # =====================================
-# 10. KINOLAR RO'YXATI
+# 11. KINOLAR RO'YXATI
 # =====================================
 
 async def show_movie_list(query):
@@ -744,7 +763,7 @@ async def show_movie_list(query):
 
 
 # =====================================
-# 11. STATISTIKA
+# 12. STATISTIKA
 # =====================================
 
 async def show_stats(query):
@@ -790,7 +809,7 @@ async def show_stats(query):
 
 
 # =====================================
-# 12. KINO QIDIRISH
+# 13. KINO QIDIRISH
 # =====================================
 
 async def search_movie(update, context):
@@ -837,7 +856,7 @@ async def search_movie(update, context):
 
 
 # =====================================
-# 13. SERIAL FASLLARI
+# 14. SERIAL FASLLARI
 # =====================================
 
 async def show_seasons(query, movie_id):
@@ -912,7 +931,7 @@ async def show_episodes(query, movie_id, season):
 
 
 # =====================================
-# 14. VIDEO YUBORISH
+# 15. VIDEO YUBORISH
 # =====================================
 
 async def send_episode(query, context, movie_id, season, episode):
@@ -981,7 +1000,7 @@ async def send_episode(query, context, movie_id, season, episode):
 
 
 # =====================================
-# 15. CALLBACK TUGMALAR
+# 16. CALLBACK TUGMALAR
 # =====================================
 
 async def callbacks(update, context):
@@ -1036,11 +1055,6 @@ async def callbacks(update, context):
     if data == "admin_edit":
         context.user_data.clear()
         await show_edit_list(query)
-        return
-
-    if data.startswith("edit_select:"):
-        movie_id = int(data.split(":")[1])
-        await begin_edit_episode(query, context, movie_id)
         return
 
     if data == "admin_broadcast":
@@ -1201,18 +1215,44 @@ async def callbacks(update, context):
 
 
 # =====================================
-# 16. MATN HANDLER
+# 17. MATN HANDLER
 # =====================================
 
 async def text_handler(update, context):
     if await process_admin_text(update, context):
         return
 
+    text = update.message.text.strip()
+
+    # Sevimlilar tugmasi
+    if text == "⭐ Sevimlilar":
+        await update.message.reply_text(
+            "⭐ Sevimlilar bo'limi hozircha bo'sh."
+        )
+        return
+
+    # Obunalarim tugmasi
+    if text == "🔔 Obunalarim":
+        await update.message.reply_text(
+            "🔔 Obunalarim bo'limi hozircha bo'sh."
+        )
+        return
+
+    # Yordam tugmasi
+    if text == "ℹ️ Yordam":
+        await update.message.reply_text(
+            "ℹ️ Z E R O X Y  M O V I E  B O T\n\n"
+            "🎬 Kino topish uchun kino nomi yoki kodini yuboring.\n"
+            "📺 Serialni tanlab, kerakli fasl va qismni oching.\n"
+            "❓ Muammo bo'lsa, bot administratoriga murojaat qiling."
+        )
+        return
+
     await search_movie(update, context)
 
 
 # =====================================
-# 17. BOTNI ISHGA TUSHIRISH
+# 18. BOTNI ISHGA TUSHIRISH
 # =====================================
 
 def main():
