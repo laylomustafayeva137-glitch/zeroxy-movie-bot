@@ -1,10 +1,11 @@
+
 import logging
 import sqlite3
+from datetime import datetime
 
 from telegram import (
     Update, InlineKeyboardButton, InlineKeyboardMarkup,
-    ReplyKeyboardMarkup, KeyboardButton,
-    ReplyKeyboardRemove
+    ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
 )
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
@@ -17,11 +18,6 @@ from telegram.ext import (
 
 TOKEN = "9214560477:AAGRPjqpaUXxeQ4DzZV3GuXyfbb2TuQiGzI"
 ADMIN_ID = 5699975660
-
-# Majburiy obuna
-CHANNEL = ""       # Masalan: @ZeroxyTV
-JOIN_URL = ""      # https://t.me/ZeroxyTV
-
 DB_NAME = "zeroxy_pro.db"
 
 logging.basicConfig(
@@ -64,10 +60,61 @@ def init_db():
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS users (
-            user_id INTEGER PRIMARY KEY
+            user_id INTEGER PRIMARY KEY,
+            created_at TEXT
         )
     """)
 
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT
+        )
+    """)
+
+    # Eski bazani yangilash
+    columns = [
+        row[1] for row in cur.execute(
+            "PRAGMA table_info(users)"
+        ).fetchall()
+    ]
+
+    if "created_at" not in columns:
+        cur.execute(
+            "ALTER TABLE users ADD COLUMN created_at TEXT"
+        )
+
+    cur.execute("""
+        UPDATE users
+        SET created_at=CURRENT_TIMESTAMP
+        WHERE created_at IS NULL
+    """)
+
+    con.commit()
+    con.close()
+
+
+def get_setting(key):
+    con = db()
+    cur = con.cursor()
+    cur.execute(
+        "SELECT value FROM settings WHERE key=?",
+        (key,)
+    )
+    row = cur.fetchone()
+    con.close()
+    return row[0] if row else ""
+
+
+def set_setting(key, value):
+    con = db()
+    cur = con.cursor()
+    cur.execute("""
+        INSERT INTO settings(key,value)
+        VALUES(?,?)
+        ON CONFLICT(key)
+        DO UPDATE SET value=excluded.value
+    """, (key, value))
     con.commit()
     con.close()
 
@@ -80,21 +127,21 @@ def get_movie(movie_id):
     con = db()
     cur = con.cursor()
     cur.execute(
-        "SELECT id, code, title, kind FROM movies WHERE id=?",
+        "SELECT id,code,title,kind FROM movies WHERE id=?",
         (movie_id,)
     )
-    result = cur.fetchone()
+    row = cur.fetchone()
     con.close()
-    return result
+    return row
 
 
 def save_user(user_id):
     con = db()
     cur = con.cursor()
-    cur.execute(
-        "INSERT OR IGNORE INTO users(user_id) VALUES(?)",
-        (user_id,)
-    )
+    cur.execute("""
+        INSERT OR IGNORE INTO users(user_id,created_at)
+        VALUES(?,?)
+    """, (user_id, datetime.now().isoformat(timespec="seconds")))
     con.commit()
     con.close()
 
@@ -106,20 +153,25 @@ def save_user(user_id):
 def admin_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(
-            "➕ Kino qo'shish",
-            callback_data="admin_add"
+            "🎬 Kino qo'shish", callback_data="admin_add"
         )],
         [InlineKeyboardButton(
-            "📋 Kinolar ro'yxati",
-            callback_data="admin_movies"
+            "📋 Kinolar ro'yxati", callback_data="admin_movies"
         )],
         [InlineKeyboardButton(
-            "🗑 Kino o'chirish",
-            callback_data="admin_delete"
+            "🗑 Kino o'chirish", callback_data="admin_delete"
         )],
         [InlineKeyboardButton(
-            "📊 Statistika",
-            callback_data="admin_stats"
+            "📊 Statistika", callback_data="admin_stats"
+        )],
+        [InlineKeyboardButton(
+            "✏️ Kino tahrirlash", callback_data="admin_edit"
+        )],
+        [InlineKeyboardButton(
+            "📢 Xabar tarqatish", callback_data="admin_broadcast"
+        )],
+        [InlineKeyboardButton(
+            "🔒 Majburiy obuna", callback_data="admin_sub"
         )]
     ])
 
@@ -131,35 +183,41 @@ def cancel_keyboard():
     )
 
 
+async def show_admin_panel(message):
+    await message.reply_text(
+        "⚙️ Admin Panelga Xush kelibsiz",
+        reply_markup=admin_keyboard()
+    )
+
+
 async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("Siz admin emassiz.")
         return
 
     context.user_data.clear()
-
-    await update.message.reply_text(
-        "⚙️ Admin Panelga Xush kelibsiz!",
-        reply_markup=admin_keyboard()
-    )
+    await show_admin_panel(update.message)
 
 
 # =====================================
-# 4. OBUNANI TEKSHIRISH
+# 4. MAJBURIY OBUNA
 # =====================================
 
 async def subscribed(user_id, context):
-    if not CHANNEL:
+    channel = get_setting("channel")
+
+    if not channel:
         return True
 
     try:
         member = await context.bot.get_chat_member(
-            CHANNEL, user_id
+            channel, user_id
         )
         return member.status in (
             "member", "administrator", "creator"
         )
     except Exception:
+        logging.exception("Obunani tekshirishda xato")
         return False
 
 
@@ -172,13 +230,14 @@ async def check_sub(update, context):
     if await subscribed(user_id, context):
         return True
 
+    join_url = get_setting("join_url")
     buttons = []
 
-    if JOIN_URL:
+    if join_url:
         buttons.append([
             InlineKeyboardButton(
                 "📢 Kanalga obuna bo'lish",
-                url=JOIN_URL
+                url=join_url
             )
         ])
 
@@ -190,7 +249,7 @@ async def check_sub(update, context):
     ])
 
     await update.effective_message.reply_text(
-        "Botdan foydalanish uchun kanalimizga obuna bo'ling.",
+        "🔒 Botdan foydalanish uchun kanalimizga obuna bo'ling.",
         reply_markup=InlineKeyboardMarkup(buttons)
     )
     return False
@@ -200,7 +259,7 @@ async def check_sub(update, context):
 # 5. START
 # =====================================
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def start(update, context):
     save_user(update.effective_user.id)
 
     if not await check_sub(update, context):
@@ -216,7 +275,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # =====================================
-# 6. KINO QO'SHISHNI BOSHLASH
+# 6. KINO QO'SHISH
 # =====================================
 
 async def begin_add(query, context):
@@ -230,7 +289,82 @@ async def begin_add(query, context):
 
 
 # =====================================
-# 7. ADMIN MATNLARINI QABUL QILISH
+# 7. KINO TAHRIRLASH
+# =====================================
+
+async def show_edit_list(query):
+    con = db()
+    cur = con.cursor()
+
+    cur.execute("""
+        SELECT id,title,code FROM movies
+        WHERE kind='series'
+        ORDER BY id DESC
+    """)
+
+    rows = cur.fetchall()
+    con.close()
+
+    if not rows:
+        await query.message.reply_text(
+            "Hozircha tahrirlash uchun serial mavjud emas."
+        )
+        return
+
+    buttons = []
+
+    for movie_id, title, code in rows:
+        buttons.append([
+            InlineKeyboardButton(
+                f"📺 {title} | {code}",
+                callback_data=f"edit_select:{movie_id}"
+            )
+        ])
+
+    await query.message.reply_text(
+        "✏️ Davom ettirmoqchi bo'lgan serialni tanlang:",
+        reply_markup=InlineKeyboardMarkup(buttons)
+    )
+
+
+async def begin_edit_episode(query, context, movie_id):
+    movie = get_movie(movie_id)
+
+    if not movie or movie[3] != "series":
+        await query.message.reply_text("Serial topilmadi.")
+        return
+
+    context.user_data.clear()
+    context.user_data["edit_movie_id"] = movie_id
+    context.user_data["admin_step"] = "edit_season"
+
+    con = db()
+    cur = con.cursor()
+    cur.execute("""
+        SELECT season, MAX(episode)
+        FROM episodes
+        WHERE movie_id=?
+        GROUP BY season
+        ORDER BY season DESC
+    """, (movie_id,))
+    rows = cur.fetchall()
+    con.close()
+
+    info = "\n".join(
+        f"• {season}-fasl: {last_episode}-qismgacha"
+        for season, last_episode in rows
+    )
+
+    await query.message.reply_text(
+        f"📺 Serial: {movie[2]}\n\n"
+        f"Mavjud qismlar:\n{info or 'Hali qism yo‘q'}\n\n"
+        "Yangi qismning fasl raqamini yuboring:",
+        reply_markup=cancel_keyboard()
+    )
+
+
+# =====================================
+# 8. MATNLARNI QABUL QILISH
 # =====================================
 
 async def process_admin_text(update, context):
@@ -250,10 +384,7 @@ async def process_admin_text(update, context):
             "❌ Amal bekor qilindi.",
             reply_markup=ReplyKeyboardRemove()
         )
-        await update.message.reply_text(
-            "Admin panel:",
-            reply_markup=admin_keyboard()
-        )
+        await show_admin_panel(update.message)
         return True
 
     # Kino nomi
@@ -265,12 +396,10 @@ async def process_admin_text(update, context):
             "Kino turini tanlang:",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton(
-                    "🎬 Oddiy film",
-                    callback_data="kind_movie"
+                    "🎬 Oddiy film", callback_data="kind_movie"
                 )],
                 [InlineKeyboardButton(
-                    "📺 Serial",
-                    callback_data="kind_series"
+                    "📺 Serial", callback_data="kind_series"
                 )]
             ])
         )
@@ -278,79 +407,84 @@ async def process_admin_text(update, context):
 
     # Kino kodi
     if step == "code":
-        context.user_data["code"] = text
-
         con = db()
         cur = con.cursor()
         cur.execute(
-            "SELECT id FROM movies WHERE code=?",
-            (text,)
+            "SELECT id FROM movies WHERE code=?", (text,)
         )
         exists = cur.fetchone()
         con.close()
 
         if exists:
             await update.message.reply_text(
-                "❌ Bu kod avval ishlatilgan. Boshqa kod yuboring."
+                "❌ Bu kod band. Boshqa kod yuboring."
             )
             return True
 
+        context.user_data["code"] = text
+
         if context.user_data["kind"] == "movie":
             context.user_data["admin_step"] = "video"
+
             await update.message.reply_text(
                 "🎥 Endi film videosini yuboring:"
             )
         else:
             con = db()
             cur = con.cursor()
-            cur.execute(
-                "INSERT INTO movies(code,title,kind) VALUES(?,?,?)",
-                (
-                    text,
-                    context.user_data["title"],
-                    "series"
-                )
-            )
+            cur.execute("""
+                INSERT INTO movies(code,title,kind)
+                VALUES(?,?,?)
+            """, (
+                text,
+                context.user_data["title"],
+                "series"
+            ))
             context.user_data["movie_id"] = cur.lastrowid
             con.commit()
             con.close()
 
             context.user_data["admin_step"] = "season"
+
             await update.message.reply_text(
                 "📺 Serialning fasl raqamini yuboring:"
             )
 
         return True
 
-    # Fasl raqami
-    if step == "season":
+    # Fasl
+    if step in ("season", "edit_season"):
         if not text.isdigit() or int(text) < 1:
             await update.message.reply_text(
-                "Fasl raqamini to'g'ri kiriting."
+                "❌ Fasl raqamini to'g'ri kiriting."
             )
             return True
 
         context.user_data["season"] = int(text)
-        context.user_data["admin_step"] = "episode"
+        context.user_data["admin_step"] = (
+            "episode" if step == "season" else "edit_episode"
+        )
 
         await update.message.reply_text(
             "Qism raqamini yuboring:"
         )
         return True
 
-    # Qism raqami
-    if step == "episode":
+    # Qism
+    if step in ("episode", "edit_episode"):
         if not text.isdigit() or int(text) < 1:
             await update.message.reply_text(
-                "Qism raqamini to'g'ri kiriting."
+                "❌ Qism raqamini to'g'ri kiriting."
             )
             return True
 
         context.user_data["episode"] = int(text)
-        context.user_data["admin_step"] = "video"
+        context.user_data["admin_step"] = (
+            "video" if step == "episode" else "edit_video"
+        )
 
         await update.message.reply_text(
-            "🎥 Endi shu qism videosini yuboring:"
+            "🎥 Shu qismning videosini yuboring:"
         )
         return True
 
@@ -360,8 +494,7 @@ async def process_admin_text(update, context):
         cur = con.cursor()
 
         cur.execute(
-            "SELECT id FROM movies WHERE code=?",
-            (text,)
+            "SELECT id FROM movies WHERE code=?", (text,)
         )
         row = cur.fetchone()
 
@@ -371,11 +504,10 @@ async def process_admin_text(update, context):
                 (row[0],)
             )
             cur.execute(
-                "DELETE FROM movies WHERE id=?",
-                (row[0],)
+                "DELETE FROM movies WHERE id=?", (row[0],)
             )
             con.commit()
-            result = "✅ Kino o'chirildi."
+            result = "✅ Kino yoki serial o'chirildi."
         else:
             result = "❌ Bunday kodli kino topilmadi."
 
@@ -383,20 +515,90 @@ async def process_admin_text(update, context):
         context.user_data.clear()
 
         await update.message.reply_text(
-            result,
+            result, reply_markup=ReplyKeyboardRemove()
+        )
+        await show_admin_panel(update.message)
+        return True
+
+    # Xabar tarqatish
+    if step == "broadcast_text":
+        context.user_data.clear()
+
+        con = db()
+        cur = con.cursor()
+        cur.execute("SELECT user_id FROM users")
+        users = [row[0] for row in cur.fetchall()]
+        con.close()
+
+        await update.message.reply_text(
+            f"📢 Xabar {len(users)} ta foydalanuvchiga yuborilmoqda..."
+        )
+
+        sent = 0
+        failed = 0
+
+        for user_id in users:
+            try:
+                await context.bot.send_message(
+                    chat_id=user_id,
+                    text=text
+                )
+                sent += 1
+            except Exception:
+                failed += 1
+
+        await update.message.reply_text(
+            "📢 XABAR TARQATISH YAKUNLANDI\n\n"
+            f"✅ Yuborildi: {sent}\n"
+            f"❌ Yuborilmadi: {failed}"
+        )
+        await show_admin_panel(update.message)
+        return True
+
+    # Kanal username
+    if step == "set_channel":
+        if not text:
+            await update.message.reply_text(
+                "Kanal username yoki ID sini yuboring."
+            )
+            return True
+
+        context.user_data["new_channel"] = text
+        context.user_data["admin_step"] = "set_join_url"
+
+        await update.message.reply_text(
+            "🔗 Endi kanalning taklif havolasini yuboring:"
+        )
+        return True
+
+    # Kanal havolasi
+    if step == "set_join_url":
+        channel = context.user_data["new_channel"]
+
+        if not text.startswith("https://"):
+            await update.message.reply_text(
+                "❌ To'g'ri https:// havolasini yuboring."
+            )
+            return True
+
+        set_setting("channel", channel)
+        set_setting("join_url", text)
+
+        context.user_data.clear()
+
+        await update.message.reply_text(
+            "✅ Majburiy obuna sozlamalari saqlandi.\n\n"
+            "Bot kanalga admin qilib qo'yilganini tekshiring.",
             reply_markup=ReplyKeyboardRemove()
         )
-        await update.message.reply_text(
-            "Admin panel:",
-            reply_markup=admin_keyboard()
-        )
+        await show_admin_panel(update.message)
         return True
 
     return False
 
 
 # =====================================
-# 8. VIDEO QABUL QILISH
+# 9. VIDEO QABUL QILISH
 # =====================================
 
 async def receive_video(update, context):
@@ -405,95 +607,109 @@ async def receive_video(update, context):
 
     step = context.user_data.get("admin_step")
 
-    if step != "video":
-        await update.message.reply_text(
-            "Avval admin paneldan Kino qo'shishni boshlang."
-        )
+    if step not in ("video", "edit_video"):
         return
 
     if not update.message.video:
         return
 
     file_id = update.message.video.file_id
-    kind = context.user_data["kind"]
-
     con = db()
     cur = con.cursor()
 
     try:
-        if kind == "movie":
-            cur.execute(
-                "INSERT INTO movies(code,title,kind) VALUES(?,?,?)",
-                (
+        if step == "video":
+            kind = context.user_data["kind"]
+
+            if kind == "movie":
+                cur.execute("""
+                    INSERT INTO movies(code,title,kind)
+                    VALUES(?,?,?)
+                """, (
                     context.user_data["code"],
                     context.user_data["title"],
                     "movie"
+                ))
+
+                movie_id = cur.lastrowid
+
+                cur.execute("""
+                    INSERT INTO episodes
+                    (movie_id,season,episode,file_id)
+                    VALUES(?,?,?,?)
+                """, (movie_id, 0, 0, file_id))
+
+                con.commit()
+                con.close()
+
+                context.user_data.clear()
+
+                await update.message.reply_text(
+                    "✅ Film muvaffaqiyatli qo'shildi!",
+                    reply_markup=ReplyKeyboardRemove()
                 )
-            )
+                await show_admin_panel(update.message)
+                return
 
-            movie_id = cur.lastrowid
-
-            cur.execute("""
-                INSERT INTO episodes
-                (movie_id,season,episode,file_id)
-                VALUES(?,?,?,?)
-            """, (movie_id, 0, 0, file_id))
-
-            con.commit()
-            message = "✅ Film muvaffaqiyatli qo'shildi!"
-
-            context.user_data.clear()
+            movie_id = context.user_data["movie_id"]
 
         else:
-            cur.execute("""
-                INSERT INTO episodes
-                (movie_id,season,episode,file_id)
-                VALUES(?,?,?,?)
-            """, (
-                context.user_data["movie_id"],
-                context.user_data["season"],
-                context.user_data["episode"],
-                file_id
-            ))
+            movie_id = context.user_data["edit_movie_id"]
 
-            con.commit()
-            message = "✅ Serial qismi saqlandi!"
+        cur.execute("""
+            INSERT INTO episodes
+            (movie_id,season,episode,file_id)
+            VALUES(?,?,?,?)
+        """, (
+            movie_id,
+            context.user_data["season"],
+            context.user_data["episode"],
+            file_id
+        ))
 
-            context.user_data["admin_step"] = "again"
+        con.commit()
+        con.close()
 
-    except sqlite3.IntegrityError:
-        message = "❌ Bu qism avval qo'shilgan."
+        context.user_data["admin_step"] = (
+            "again" if step == "video" else "edit_again"
+        )
 
-    con.close()
+        await update.message.reply_text(
+            "✅ Serial qismi muvaffaqiyatli saqlandi!",
+            reply_markup=ReplyKeyboardRemove()
+        )
 
-    await update.message.reply_text(
-        message,
-        reply_markup=ReplyKeyboardRemove()
-    )
+        if step == "edit_video":
+            more_data = "edit_more"
+            finish_data = "edit_finish"
+        else:
+            more_data = "add_more"
+            finish_data = "add_finish"
 
-    if kind == "series" and context.user_data.get("admin_step") == "again":
         await update.message.reply_text(
             "Yana qism qo'shasizmi?",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton(
                     "➕ Yana qism qo'shish",
-                    callback_data="add_more"
+                    callback_data=more_data
                 )],
                 [InlineKeyboardButton(
                     "✅ Yakunlash",
-                    callback_data="add_finish"
+                    callback_data=finish_data
                 )]
             ])
         )
-    else:
+
+    except sqlite3.IntegrityError:
+        con.close()
         await update.message.reply_text(
-            "Admin panel:",
-            reply_markup=admin_keyboard()
+            "❌ Bu fasl va qism raqami avval qo'shilgan. "
+            "Boshqa qism raqamini tanlang."
         )
 
 
 # =====================================
-# 9. KINOLAR RO'YXATI
+# 10. KINOLAR RO'YXATI
 # =====================================
 
 async def show_movie_list(query):
@@ -501,7 +717,7 @@ async def show_movie_list(query):
     cur = con.cursor()
 
     cur.execute("""
-        SELECT code, title, kind
+        SELECT code,title,kind
         FROM movies
         ORDER BY id DESC
     """)
@@ -510,27 +726,25 @@ async def show_movie_list(query):
     con.close()
 
     if not rows:
-        await query.message.reply_text(
-            "📋 Hozircha kinolar ro'yxati bo'sh."
-        )
+        await query.message.reply_text("Kinolar ro'yxati bo'sh.")
         return
 
-    text = "📋 KINOLAR RO'YXATI\n\n"
+    lines = ["📋 KINOLAR RO'YXATI\n"]
 
     for index, (code, title, kind) in enumerate(rows, 1):
         icon = "📺" if kind == "series" else "🎬"
-        text += (
-            f"{index}. {icon} {title}\n"
-            f"   🔢 Kod: {code}\n\n"
+        lines.append(
+            f"{index}. {icon} {title}\n🔢 Kod: {code}\n"
         )
 
-    # Telegram xabar uzunligi chegarasidan oshmasligi uchun
-    for i in range(0, len(text), 3500):
-        await query.message.reply_text(text[i:i + 3500])
+    result = "\n".join(lines)
+
+    for i in range(0, len(result), 3500):
+        await query.message.reply_text(result[i:i + 3500])
 
 
 # =====================================
-# 10. STATISTIKA
+# 11. STATISTIKA
 # =====================================
 
 async def show_stats(query):
@@ -556,6 +770,12 @@ async def show_stats(query):
     cur.execute("SELECT COUNT(*) FROM users")
     users = cur.fetchone()[0]
 
+    cur.execute("""
+        SELECT COUNT(*) FROM users
+        WHERE date(created_at)=date('now','localtime')
+    """)
+    today = cur.fetchone()[0]
+
     con.close()
 
     await query.message.reply_text(
@@ -564,12 +784,13 @@ async def show_stats(query):
         f"🎞 Oddiy filmlar: {films}\n"
         f"📺 Seriallar: {series}\n"
         f"🎥 Videolar va qismlar: {videos}\n"
-        f"👥 Foydalanuvchilar: {users}"
+        f"👥 Jami foydalanuvchilar: {users}\n"
+        f"🆕 Bugun qo'shilganlar: {today}"
     )
 
 
 # =====================================
-# 11. QIDIRUV
+# 12. KINO QIDIRISH
 # =====================================
 
 async def search_movie(update, context):
@@ -616,7 +837,7 @@ async def search_movie(update, context):
 
 
 # =====================================
-# 12. SERIAL FASLLARI
+# 13. SERIAL FASLLARI
 # =====================================
 
 async def show_seasons(query, movie_id):
@@ -631,6 +852,12 @@ async def show_seasons(query, movie_id):
 
     seasons = cur.fetchall()
     con.close()
+
+    if not seasons:
+        await query.message.reply_text(
+            "Bu serialda hali qismlar mavjud emas."
+        )
+        return
 
     buttons = []
 
@@ -685,7 +912,7 @@ async def show_episodes(query, movie_id, season):
 
 
 # =====================================
-# 13. VIDEO YUBORISH
+# 14. VIDEO YUBORISH
 # =====================================
 
 async def send_episode(query, context, movie_id, season, episode):
@@ -732,9 +959,7 @@ async def send_episode(query, context, movie_id, season, episode):
             buttons.append([
                 InlineKeyboardButton(
                     "⏭ Keyingi qism",
-                    callback_data=(
-                        f"n:{movie_id}:{season}:{next_row[0]}"
-                    )
+                    callback_data=f"n:{movie_id}:{season}:{next_row[0]}"
                 )
             ])
 
@@ -756,7 +981,7 @@ async def send_episode(query, context, movie_id, season, episode):
 
 
 # =====================================
-# 14. TUGMALAR
+# 15. CALLBACK TUGMALAR
 # =====================================
 
 async def callbacks(update, context):
@@ -766,7 +991,7 @@ async def callbacks(update, context):
     data = query.data
     user_id = query.from_user.id
 
-    # Obunani tekshirish
+    # Obuna tekshirish
     if data == "check_sub":
         if await subscribed(user_id, context):
             await query.message.reply_text(
@@ -778,12 +1003,14 @@ async def callbacks(update, context):
             )
         return
 
-    # Admin tugmalari
-    if data.startswith("admin_") or data.startswith("kind_") \
-            or data in ("add_more", "add_finish"):
+    # Admin uchun himoya
+    if data.startswith((
+        "admin_", "kind_", "add_", "edit_"
+    )):
         if not is_admin(user_id):
             return
 
+    # Admin menyulari
     if data == "admin_add":
         await begin_add(query, context)
         return
@@ -797,13 +1024,84 @@ async def callbacks(update, context):
         context.user_data["admin_step"] = "delete"
 
         await query.message.reply_text(
-            "O'chiriladigan kino kodini yuboring:",
+            "🗑 O'chiriladigan kino kodini yuboring:",
             reply_markup=cancel_keyboard()
         )
         return
 
     if data == "admin_stats":
         await show_stats(query)
+        return
+
+    if data == "admin_edit":
+        context.user_data.clear()
+        await show_edit_list(query)
+        return
+
+    if data.startswith("edit_select:"):
+        movie_id = int(data.split(":")[1])
+        await begin_edit_episode(query, context, movie_id)
+        return
+
+    if data == "admin_broadcast":
+        context.user_data.clear()
+        context.user_data["admin_step"] = "broadcast_text"
+
+        await query.message.reply_text(
+            "📢 Barcha foydalanuvchilarga yuboriladigan "
+            "matnli xabarni yuboring:",
+            reply_markup=cancel_keyboard()
+        )
+        return
+
+    if data == "admin_sub":
+        channel = get_setting("channel")
+        join_url = get_setting("join_url")
+
+        await query.message.reply_text(
+            "🔒 MAJBURIY OBUNA SOZLAMALARI\n\n"
+            f"📢 Kanal: {channel or 'Sozlanmagan'}\n"
+            f"🔗 Havola: {join_url or 'Sozlanmagan'}",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton(
+                    "✏️ Kanalni sozlash",
+                    callback_data="sub_set"
+                )],
+                [InlineKeyboardButton(
+                    "❌ Majburiy obunani o'chirish",
+                    callback_data="sub_off"
+                )],
+                [InlineKeyboardButton(
+                    "↩️ Admin panel",
+                    callback_data="admin_back"
+                )]
+            ])
+        )
+        return
+
+    if data == "sub_set":
+        context.user_data.clear()
+        context.user_data["admin_step"] = "set_channel"
+
+        await query.message.reply_text(
+            "Kanal username yoki ID sini yuboring.\n"
+            "Masalan: @zeroxy_channel",
+            reply_markup=cancel_keyboard()
+        )
+        return
+
+    if data == "sub_off":
+        set_setting("channel", "")
+        set_setting("join_url", "")
+
+        await query.message.reply_text(
+            "✅ Majburiy obuna o'chirildi."
+        )
+        await show_admin_panel(query.message)
+        return
+
+    if data == "admin_back":
+        await show_admin_panel(query.message)
         return
 
     # Film turini tanlash
@@ -825,7 +1123,7 @@ async def callbacks(update, context):
         )
         return
 
-    # Yana qism qo'shish
+    # Yangi serialga qism qo'shish
     if data == "add_more":
         context.user_data["admin_step"] = "season"
 
@@ -834,17 +1132,30 @@ async def callbacks(update, context):
         )
         return
 
-    # Serial qo'shishni tugatish
     if data == "add_finish":
         context.user_data.clear()
-
         await query.message.reply_text(
             "✅ Serial qo'shish yakunlandi."
         )
+        await show_admin_panel(query.message)
+        return
+
+    # Mavjud serialni davom ettirish
+    if data == "edit_more":
+        context.user_data["admin_step"] = "edit_season"
+
         await query.message.reply_text(
-            "Admin panel:",
-            reply_markup=admin_keyboard()
+            "Keyingi qismning fasl raqamini yuboring:"
         )
+        return
+
+    if data == "edit_finish":
+        context.user_data.clear()
+
+        await query.message.reply_text(
+            "✅ Serialga yangi qismlar qo'shish yakunlandi."
+        )
+        await show_admin_panel(query.message)
         return
 
     # Kino tanlash
@@ -857,9 +1168,7 @@ async def callbacks(update, context):
             return
 
         if movie[3] == "movie":
-            await send_episode(
-                query, context, movie_id, 0, 0
-            )
+            await send_episode(query, context, movie_id, 0, 0)
         else:
             await show_seasons(query, movie_id)
         return
@@ -892,7 +1201,7 @@ async def callbacks(update, context):
 
 
 # =====================================
-# 15. MATN VA VIDEO HANDLERLARI
+# 16. MATN HANDLER
 # =====================================
 
 async def text_handler(update, context):
@@ -903,7 +1212,7 @@ async def text_handler(update, context):
 
 
 # =====================================
-# 16. BOTNI ISHGA TUSHIRISH
+# 17. BOTNI ISHGA TUSHIRISH
 # =====================================
 
 def main():
@@ -931,7 +1240,7 @@ def main():
         )
     )
 
-    print("Zeroxy Movie Bot ishga tushdi!")
+    print("Zeroxy Movie Bot 2.0 ishga tushdi!")
     app.run_polling()
 
 
