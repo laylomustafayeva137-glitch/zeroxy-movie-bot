@@ -359,25 +359,25 @@ def main_menu_keyboard():
 def admin_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(
-            "➕️ Kino qo'shish", callback_data="admin_add"
+        "➕️ Kino qo'shish", callback_data="admin_add"
         )],
         [InlineKeyboardButton(
-            "📋 Kinolar ro'yxati", callback_data="admin_movies"
+        "📋 Kinolar ro'yxati", callback_data="admin_movies"
         )],
         [InlineKeyboardButton(
-            "🗑 Kino o'chirish", callback_data="admin_delete"
+        "🗑 Kino o'chirish", callback_data="admin_delete"
         )],
         [InlineKeyboardButton(
-            "✏️ Kino tahrirlash", callback_data="admin_edit"
+        "✏️ Kino tahrirlash", callback_data="admin_edit"
         )],
         [InlineKeyboardButton(
-            "📊 Statistika", callback_data="admin_stats"
+        "📊 Statistika", callback_data="admin_stats"
         )],
         [InlineKeyboardButton(
-            "📢 Xabar tarqatish", callback_data="admin_broadcast"
+        "📢 Xabar tarqatish", callback_data="admin_broadcast"
         )],
         [InlineKeyboardButton(
-            "🔒 Majburiy obuna", callback_data="admin_sub"
+        "🔒 Majburiy obuna", callback_data="admin_sub"
         )]
     ])
 
@@ -995,7 +995,7 @@ async def show_stats(query):
     con.close()
 
     await query.message.reply_text(
-        "📊 Z E R O X Y  S T A T I S T I K A\n\n"
+        "📊 Zeroxy Statistika\n\n"
         f"🎬 Jami kino va seriallar: {movies}\n"
         f"🎞 Oddiy filmlar: {films}\n"
         f"📺 Seriallar: {series}\n"
@@ -1598,7 +1598,7 @@ async def text_handler(update, context):
     # Yordam
     if text == "ℹ️ Yordam":
         await update.message.reply_text(
-            "ℹ️ Z E R O X Y  M O V I E  B O T\n\n"
+            "ℹ️ Zeroxy Movie Bot\n\n"
             "🎬 Kino topish uchun kino nomi yoki kodini yuboring.\n"
             "📺 Serialni tanlab, kerakli fasl va qismni oching.\n"
             "⭐ Sevimlilarga saqlash uchun video ostidagi tugmani bosing.\n"
