@@ -359,7 +359,7 @@ def main_menu_keyboard():
 def admin_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(
-            "🎬 Kino qo'shish", callback_data="admin_add"
+            "➕️ Kino qo'shish", callback_data="admin_add"
         )],
         [InlineKeyboardButton(
             "📋 Kinolar ro'yxati", callback_data="admin_movies"
@@ -368,10 +368,10 @@ def admin_keyboard():
             "🗑 Kino o'chirish", callback_data="admin_delete"
         )],
         [InlineKeyboardButton(
-            "📊 Statistika", callback_data="admin_stats"
+            "✏️ Kino tahrirlash", callback_data="admin_edit"
         )],
         [InlineKeyboardButton(
-            "✏️ Kino tahrirlash", callback_data="admin_edit"
+            "📊 Statistika", callback_data="admin_stats"
         )],
         [InlineKeyboardButton(
             "📢 Xabar tarqatish", callback_data="admin_broadcast"
@@ -442,14 +442,14 @@ async def check_sub(update, context):
     if join_url:
         buttons.append([
             InlineKeyboardButton(
-                "📢 Kanalga obuna bo'lish",
+                "➕️ Obuna bo‘lish",
                 url=join_url
             )
         ])
 
     buttons.append([
         InlineKeyboardButton(
-            "✅ Obunani tekshirish",
+            "✅ Tekshirish",
             callback_data="check_sub"
         )
     ])
