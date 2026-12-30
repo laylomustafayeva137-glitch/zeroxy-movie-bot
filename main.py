@@ -87,6 +87,24 @@ def init_db():
         )
     """)
 
+    # YANGI: SAQLANGAN KINOLAR
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS favorites (
+            user_id INTEGER,
+            movie_id INTEGER,
+            PRIMARY KEY(user_id, movie_id)
+        )
+    """)
+
+    # YANGI: SERIAL OBUNALARI
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS movie_subscriptions (
+            user_id INTEGER,
+            movie_id INTEGER,
+            PRIMARY KEY(user_id, movie_id)
+        )
+    """)
+
     columns = [
         row[1] for row in cur.execute(
             "PRAGMA table_info(users)"
@@ -194,6 +212,72 @@ def save_user(user_id):
 
 
 # =====================================
+# YANGI: SAQLASH VA OBUNA FUNKSIYALARI
+# =====================================
+
+def is_favorite(user_id, movie_id):
+    con = db()
+    cur = con.cursor()
+    cur.execute(
+        "SELECT 1 FROM favorites WHERE user_id=? AND movie_id=?",
+        (user_id, movie_id)
+    )
+    result = cur.fetchone() is not None
+    con.close()
+    return result
+
+
+def is_following(user_id, movie_id):
+    con = db()
+    cur = con.cursor()
+    cur.execute("""
+        SELECT 1 FROM movie_subscriptions
+        WHERE user_id=? AND movie_id=?
+    """, (user_id, movie_id))
+    result = cur.fetchone() is not None
+    con.close()
+    return result
+
+
+async def notify_subscribers(context, movie_id, season, episode):
+    con = db()
+    cur = con.cursor()
+
+    cur.execute(
+        "SELECT title FROM movies WHERE id=?",
+        (movie_id,)
+    )
+    movie = cur.fetchone()
+
+    cur.execute("""
+        SELECT user_id FROM movie_subscriptions
+        WHERE movie_id=?
+    """, (movie_id,))
+
+    users = cur.fetchall()
+    con.close()
+
+    if not movie:
+        return
+
+    for (user_id,) in users:
+        try:
+            await context.bot.send_message(
+                chat_id=user_id,
+                text=(
+                    "🔔 YANGI QISM CHIQDI!\n\n"
+                    f"📺 Serial: {movie[0]}\n"
+                    f"📌 {season}-fasl, {episode}-qism\n\n"
+                    "Botga kirib yangi qismni tomosha qiling!"
+                )
+            )
+        except Exception:
+            logging.exception(
+                f"Yangi qism xabari yuborilmadi: {user_id}"
+            )
+
+
+# =====================================
 # 3. UMUMIY TIL
 # =====================================
 
@@ -208,14 +292,14 @@ TRANSLATIONS = {
         "no_video": "Video topilmadi.",
         "limit": "⛔ Bugungi kino olish limitingiz tugadi.\nErtaga yana foydalanishingiz mumkin.",
         "subscription": "🔒 Botdan foydalanish uchun kanalimizga obuna bo'ling.",
-        "join": "📢 Kanalga obuna bo'lish",
-        "check": "✅ Obunani tekshirish",
+        "join": "➕️ Obuna bo'lish",
+        "check": "✅ Tekshirish",
         "confirmed": "✅ Obuna tasdiqlandi. Kino nomi yoki kodini yuboring.",
         "not_subscribed": "❌ Hali kanalga obuna bo'lmagansiz.",
         "favorites": "⭐ Sevimlilar",
         "my_subscriptions": "🔔 Obunalarim",
         "help": "ℹ️ Yordam",
-        "help_text": "ℹ️ Z E R O X Y  M O V I E  B O T\n\n🎬 Kino topish uchun kino nomi yoki kodini yuboring.\n📺 Serialni tanlab, kerakli fasl va qismni oching.\n❓ Muammo bo'lsa, bot administratoriga murojaat qiling.",
+        "help_text": "ℹ️ Zeroxy Movie Bot\n\n🎬 Kino topish uchun kino nomi yoki kodini yuboring.\n📺 Serialni tanlab, kerakli fasl va qismni oching.\n❓ Muammo bo'lsa, bot administratoriga murojaat qiling.",
         "back_seasons": "↩️ Fasllarga",
         "next": "⏭ Keyingi qism"
     },
@@ -229,14 +313,14 @@ TRANSLATIONS = {
         "no_video": "Видео не найдено.",
         "limit": "⛔ Ваш дневной лимит исчерпан.\nПопробуйте завтра.",
         "subscription": "🔒 Для использования бота подпишитесь на наш канал.",
-        "join": "📢 Подписаться на канал",
-        "check": "✅ Проверить подписку",
+        "join": "➕️ Подписаться",
+        "check": "✅ Проверить ",
         "confirmed": "✅ Подписка подтверждена. Отправьте название или код фильма.",
         "not_subscribed": "❌ Вы ещё не подписались на канал.",
         "favorites": "⭐ Избранное",
         "my_subscriptions": "🔔 Мои подписки",
         "help": "ℹ️ Помощь",
-        "help_text": "ℹ️ Z E R O X Y  M O V I E  B O T\n\n🎬 Отправьте название или код фильма.\n📺 Выберите сериал, сезон и серию.\n❓ При проблемах обратитесь к администратору.",
+        "help_text": "ℹ️ Zeroxy Movie Bot\n\n🎬 Отправьте название или код фильма.\n📺 Выберите сериал, сезон и серию.\n❓ При проблемах обратитесь к администратору.",
         "back_seasons": "↩️ К сезонам",
         "next": "⏭ Следующая серия"
     },
@@ -250,14 +334,14 @@ TRANSLATIONS = {
         "no_video": "Video not found.",
         "limit": "⛔ Your daily movie limit has been reached.\nPlease try again tomorrow.",
         "subscription": "🔒 Subscribe to our channel to use the bot.",
-        "join": "📢 Subscribe to channel",
-        "check": "✅ Check subscription",
+        "join": "➕️ Subscribe",
+        "check": "✅ Check",
         "confirmed": "✅ Subscription confirmed. Send a movie title or code.",
         "not_subscribed": "❌ You have not subscribed to the channel yet.",
         "favorites": "⭐ Favorites",
         "my_subscriptions": "🔔 My subscriptions",
         "help": "ℹ️ Help",
-        "help_text": "ℹ️ Z E R O X Y  M O V I E  B O T\n\n🎬 Send a movie title or code.\n📺 Choose a series, season and episode.\n❓ Contact the bot administrator if you need help.",
+        "help_text": "ℹ️ Zeroxy Movie Bot\n\n🎬 Send a movie title or code.\n📺 Choose a series, season and episode.\n❓ Contact the bot administrator if you need help.",
         "back_seasons": "↩️ Seasons",
         "next": "⏭ Next episode"
     }
@@ -292,39 +376,17 @@ def main_menu_keyboard():
 
 def admin_keyboard():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton(
-            "🎬 Kino qo'shish", callback_data="admin_add"
-        )],
-        [InlineKeyboardButton(
-            "📋 Kinolar ro'yxati", callback_data="admin_movies"
-        )],
-        [InlineKeyboardButton(
-            "🗑 Kino o'chirish", callback_data="admin_delete"
-        )],
-        [InlineKeyboardButton(
-            "✏️ Kino tahrirlash", callback_data="admin_edit"
-        )],
-        [InlineKeyboardButton(
-            "📊 Statistika", callback_data="admin_stats"
-        )],
-        [InlineKeyboardButton(
-            "📢 Xabar tarqatish", callback_data="admin_broadcast"
-        )],
-        [InlineKeyboardButton(
-            "🔒 Majburiy obuna", callback_data="admin_sub"
-        )],
-        [InlineKeyboardButton(
-            "🌐 Tillar", callback_data="admin_languages"
-        )],
-        [InlineKeyboardButton(
-            "👥 Foydalanuvchilar limiti", callback_data="admin_limit"
-        )],
-        [InlineKeyboardButton(
-            "👮 Adminlar", callback_data="admin_admins"
-        )],
-        [InlineKeyboardButton(
-            "✍️ Bot imzosi", callback_data="admin_signature"
-        )]
+        [InlineKeyboardButton("➕️ Kino qo'shish", callback_data="admin_add")],
+        [InlineKeyboardButton("📋 Kinolar ro'yxati", callback_data="admin_movies")],
+        [InlineKeyboardButton("🗑 Kino o'chirish", callback_data="admin_delete")],
+        [InlineKeyboardButton("✏️ Kino tahrirlash", callback_data="admin_edit")],
+        [InlineKeyboardButton("📊 Statistika", callback_data="admin_stats")],
+        [InlineKeyboardButton("📢 Reklama", callback_data="admin_broadcast")],
+        [InlineKeyboardButton("🔒 Majburiy obuna", callback_data="admin_sub")],
+        [InlineKeyboardButton("🌐 Tillar", callback_data="admin_languages")],
+        [InlineKeyboardButton("👥 Foydalanuvchilar limiti", callback_data="admin_limit")],
+        [InlineKeyboardButton("👮 Adminlar", callback_data="admin_admins")],
+        [InlineKeyboardButton("✍️ Bot imzosi", callback_data="admin_signature")]
     ])
 
 
@@ -337,7 +399,7 @@ def cancel_keyboard():
 
 async def show_admin_panel(message):
     await message.reply_text(
-        "⚙️ Z E R O X Y  A D M I N  P A N E L",
+        "⚙️ Boshqaruv paneliga xush kelibsiz!",
         reply_markup=admin_keyboard()
     )
 
@@ -434,9 +496,7 @@ async def check_sub(update, context):
 
     if join_url:
         buttons.append([
-            InlineKeyboardButton(
-                tr("join"), url=join_url
-            )
+            InlineKeyboardButton(tr("join"), url=join_url)
         ])
 
     buttons.append([
@@ -592,12 +652,8 @@ async def process_admin_text(update, context):
         await update.message.reply_text(
             "Kino turini tanlang:",
             reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton(
-                    "🎬 Oddiy film", callback_data="kind_movie"
-                )],
-                [InlineKeyboardButton(
-                    "📺 Serial", callback_data="kind_series"
-                )]
+                [InlineKeyboardButton("🎬 Oddiy film", callback_data="kind_movie")],
+                [InlineKeyboardButton("📺 Serial", callback_data="kind_series")]
             ])
         )
         return True
@@ -701,6 +757,13 @@ async def process_admin_text(update, context):
             cur.execute(
                 "DELETE FROM movies WHERE id=?", (row[0],)
             )
+            # Tegishli saqlash va obunalarni ham o'chirish
+            cur.execute(
+                "DELETE FROM favorites WHERE movie_id=?", (row[0],)
+            )
+            cur.execute(
+                "DELETE FROM movie_subscriptions WHERE movie_id=?", (row[0],)
+            )
             con.commit()
             result = "✅ Kino yoki serial o'chirildi."
         else:
@@ -742,7 +805,7 @@ async def process_admin_text(update, context):
                 failed += 1
 
         await update.message.reply_text(
-            "📢 XABAR TARQATISH YAKUNLANDI\n\n"
+            "📢 Xabar Tarqatish yakunlandi\n\n"
             f"✅ Yuborildi: {sent}\n"
             f"❌ Yuborilmadi: {failed}"
         )
@@ -785,7 +848,6 @@ async def process_admin_text(update, context):
         await show_admin_panel(update.message)
         return True
 
-    # Kunlik limit
     if step == "set_limit":
         if not text.isdigit():
             await update.message.reply_text(
@@ -802,7 +864,6 @@ async def process_admin_text(update, context):
         await show_admin_panel(update.message)
         return True
 
-    # Admin qo'shish
     if step == "add_admin":
         if not text.isdigit():
             await update.message.reply_text(
@@ -829,7 +890,6 @@ async def process_admin_text(update, context):
         await show_admin_panel(update.message)
         return True
 
-    # Admin o'chirish
     if step == "remove_admin":
         if not text.isdigit():
             await update.message.reply_text(
@@ -862,7 +922,6 @@ async def process_admin_text(update, context):
         await show_admin_panel(update.message)
         return True
 
-    # Bot imzosi
     if step == "set_signature":
         signature = text.strip()
 
@@ -952,6 +1011,21 @@ async def receive_video(update, context):
 
         con.commit()
         con.close()
+
+        # YANGI: YANGI QISM HAQIDA XABAR
+        if (
+            step == "edit_video"
+            or (
+                step == "video"
+                and context.user_data.get("kind") == "series"
+            )
+        ):
+            await notify_subscribers(
+                context,
+                movie_id,
+                context.user_data["season"],
+                context.user_data["episode"]
+            )
 
         context.user_data["admin_step"] = (
             "again" if step == "video" else "edit_again"
@@ -1062,7 +1136,7 @@ async def show_stats(query):
     con.close()
 
     await query.message.reply_text(
-        "📊 Z E R O X Y  S T A T I S T I K A\n\n"
+        "📊 Zeroxy Movie Bot Statistikasi\n\n"
         f"🎬 Jami kino va seriallar: {movies}\n"
         f"🎞 Oddiy filmlar: {films}\n"
         f"📺 Seriallar: {series}\n"
@@ -1234,13 +1308,15 @@ async def send_episode(query, context, movie_id, season, episode):
 
     title = movie[2]
 
+    # YANGI: SAQLASH TUGMALARI
+    saved = is_favorite(user_id, movie_id)
+    buttons = []
+
     if movie[3] == "movie":
         caption = f"🎬 {title}"
-        keyboard = None
+
     else:
         caption = f"🎬 {title}\n{season}-fasl {episode}-qism"
-
-        buttons = []
 
         if next_row:
             buttons.append([
@@ -1257,7 +1333,26 @@ async def send_episode(query, context, movie_id, season, episode):
             )
         ])
 
-        keyboard = InlineKeyboardMarkup(buttons)
+        # YANGI: SERIAL OBUNASI
+        following = is_following(user_id, movie_id)
+
+        buttons.append([
+            InlineKeyboardButton(
+                "🔕 Obunani bekor qilish" if following
+                else "🔔 Yangi qismi chiqsa xabar ber",
+                callback_data=f"follow:{movie_id}"
+            )
+        ])
+
+    # YANGI: SAQLASH
+    buttons.append([
+        InlineKeyboardButton(
+            "⭐ Saqlangan" if saved else "⭐ Saqlash",
+            callback_data=f"fav:{movie_id}"
+        )
+    ])
+
+    keyboard = InlineKeyboardMarkup(buttons)
 
     signature = get_setting("signature")
 
@@ -1300,7 +1395,7 @@ async def callbacks(update, context):
             await query.message.reply_text(tr("not_subscribed"))
         return
 
-    # Admin himoyasi
+    # ADMIN HIMOYASI
     if data.startswith((
         "admin_", "kind_", "add_", "edit_",
         "sub_", "lang_", "sig_"
@@ -1308,7 +1403,132 @@ async def callbacks(update, context):
         if not is_admin(user_id):
             return
 
-    # Asosiy admin menyusi
+    # =================================
+    # YANGI: KINONI SAQLASH
+    # =================================
+
+    if data.startswith("fav:"):
+        movie_id = int(data.split(":")[1])
+
+        if is_favorite(user_id, movie_id):
+            con = db()
+            cur = con.cursor()
+            cur.execute("""
+                DELETE FROM favorites
+                WHERE user_id=? AND movie_id=?
+            """, (user_id, movie_id))
+            con.commit()
+            con.close()
+
+            saved = False
+            await query.answer(
+                "⭐ Saqlangan kinolardan olib tashlandi."
+            )
+
+        else:
+            con = db()
+            cur = con.cursor()
+            cur.execute("""
+                INSERT OR IGNORE INTO favorites(user_id,movie_id)
+                VALUES(?,?)
+            """, (user_id, movie_id))
+            con.commit()
+            con.close()
+
+            saved = True
+            await query.answer(
+                "⭐ Kino saqlangan kinolarga qo'shildi!"
+            )
+
+        rows = []
+
+        for keyboard_row in query.message.reply_markup.inline_keyboard:
+            new_row = []
+
+            for button in keyboard_row:
+                if button.callback_data == data:
+                    new_row.append(
+                        InlineKeyboardButton(
+                            "⭐ Saqlangan" if saved else "⭐ Saqlash",
+                            callback_data=data
+                        )
+                    )
+                else:
+                    new_row.append(button)
+
+            rows.append(new_row)
+
+        await query.edit_message_reply_markup(
+            reply_markup=InlineKeyboardMarkup(rows)
+        )
+        return
+
+    # =================================
+    # YANGI: SERIALGA OBUNA
+    # =================================
+
+    if data.startswith("follow:"):
+        movie_id = int(data.split(":")[1])
+
+        if is_following(user_id, movie_id):
+            con = db()
+            cur = con.cursor()
+            cur.execute("""
+                DELETE FROM movie_subscriptions
+                WHERE user_id=? AND movie_id=?
+            """, (user_id, movie_id))
+            con.commit()
+            con.close()
+
+            following = False
+            await query.answer(
+                "🔕 Serial obunalaridan olib tashlandi."
+            )
+
+        else:
+            con = db()
+            cur = con.cursor()
+            cur.execute("""
+                INSERT OR IGNORE INTO movie_subscriptions
+                (user_id,movie_id)
+                VALUES(?,?)
+            """, (user_id, movie_id))
+            con.commit()
+            con.close()
+
+            following = True
+            await query.answer(
+                "🔔 Yangi qismlar haqida xabar beriladi!"
+            )
+
+        rows = []
+
+        for keyboard_row in query.message.reply_markup.inline_keyboard:
+            new_row = []
+
+            for button in keyboard_row:
+                if button.callback_data == data:
+                    new_row.append(
+                        InlineKeyboardButton(
+                            "🔕 Obunani bekor qilish" if following
+                            else "🔔 Yangi qismi chiqsa xabar ber",
+                            callback_data=data
+                        )
+                    )
+                else:
+                    new_row.append(button)
+
+            rows.append(new_row)
+
+        await query.edit_message_reply_markup(
+            reply_markup=InlineKeyboardMarkup(rows)
+        )
+        return
+
+    # =================================
+    # ADMIN PANEL
+    # =================================
+
     if data == "admin_add":
         await begin_add(query, context)
         return
@@ -1347,13 +1567,14 @@ async def callbacks(update, context):
         )
         return
 
-    # Majburiy obuna
+    # MAJBURIY OBUNA
+
     if data == "admin_sub":
         channel = get_setting("channel")
         join_url = get_setting("join_url")
 
         await query.message.reply_text(
-            "🔒 MAJBURIY OBUNA SOZLAMALARI\n\n"
+            "🔒 Majburiy obuna sozlamalari\n\n"
             f"📢 Kanal: {channel or 'Sozlanmagan'}\n"
             f"🔗 Havola: {join_url or 'Sozlanmagan'}",
             reply_markup=InlineKeyboardMarkup([
@@ -1397,26 +1618,23 @@ async def callbacks(update, context):
         return
 
     # TILLAR
+
     if data == "admin_languages":
         await query.message.reply_text(
-            "🌐 BOTNING UMUMIY TILI\n\n"
+            "🌐 Botning Umumiy tili\n\n"
             f"Joriy til: {lang().upper()}",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton(
-                    "🇺🇿 O'zbekcha",
-                    callback_data="lang_uz"
+                    "🇺🇿 O'zbekcha", callback_data="lang_uz"
                 )],
                 [InlineKeyboardButton(
-                    "🇷🇺 Русский",
-                    callback_data="lang_ru"
+                    "🇷🇺 Русский", callback_data="lang_ru"
                 )],
                 [InlineKeyboardButton(
-                    "🇬🇧 English",
-                    callback_data="lang_en"
+                    "🇬🇧 English", callback_data="lang_en"
                 )],
                 [InlineKeyboardButton(
-                    "↩️ Orqaga",
-                    callback_data="admin_back"
+                    "↩️ Orqaga", callback_data="admin_back"
                 )]
             ])
         )
@@ -1434,11 +1652,12 @@ async def callbacks(update, context):
         return
 
     # FOYDALANUVCHILAR LIMITI
+
     if data == "admin_limit":
         limit = get_setting("daily_limit") or "5"
 
         await query.message.reply_text(
-            "👥 FOYDALANUVCHILAR LIMITI\n\n"
+            "👥 Foydalanuvchilar Limiti\n\n"
             f"📌 Hozirgi kunlik limit: {limit}\n\n"
             "0 = Cheksiz foydalanish\n"
             "Limit har kuni avtomatik yangilanadi.",
@@ -1479,6 +1698,7 @@ async def callbacks(update, context):
         return
 
     # ADMINLAR
+
     if data == "admin_admins":
         con = db()
         cur = con.cursor()
@@ -1491,7 +1711,7 @@ async def callbacks(update, context):
         )
 
         await query.message.reply_text(
-            "👮 ADMINLARNI BOSHQARISH\n\n"
+            "👮 Adminlarni Boshqarish\n\n"
             f"{admin_text or 'Adminlar yo‘q'}",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton(
@@ -1531,12 +1751,13 @@ async def callbacks(update, context):
         return
 
     # BOT IMZOSI
+
     if data == "admin_signature":
         signature = get_setting("signature")
         enabled = get_setting("signature_enabled")
 
         await query.message.reply_text(
-            "✍️ BOT IMZOSI\n\n"
+            "✍️ Bot Imzosi\n\n"
             f"Joriy imzo: {signature or 'Kiritilmagan'}\n"
             f"Holati: {'Yoqilgan' if enabled == '1' else 'O‘chirilgan'}",
             reply_markup=InlineKeyboardMarkup([
@@ -1583,7 +1804,8 @@ async def callbacks(update, context):
         await show_admin_panel(query.message)
         return
 
-    # Film turini tanlash
+    # FILM TURINI TANLASH
+
     if data == "kind_movie":
         context.user_data["kind"] = "movie"
         context.user_data["admin_step"] = "code"
@@ -1602,7 +1824,8 @@ async def callbacks(update, context):
         )
         return
 
-    # Serialga yangi qism
+    # SERIALGA YANGI QISM
+
     if data == "add_more":
         context.user_data["admin_step"] = "season"
         await query.message.reply_text(
@@ -1633,13 +1856,15 @@ async def callbacks(update, context):
         await show_admin_panel(query.message)
         return
 
-    # Serial tahrirlash
+    # SERIAL TAHRIRLASH
+
     if data.startswith("edit_select:"):
         movie_id = int(data.split(":")[1])
         await begin_edit_episode(query, context, movie_id)
         return
 
-    # Kino tanlash
+    # KINO TANLASH
+
     if data.startswith("m:"):
         movie_id = int(data.split(":")[1])
         movie = get_movie(movie_id)
@@ -1687,16 +1912,77 @@ async def text_handler(update, context):
         return
 
     text = update.message.text.strip()
+    user_id = update.effective_user.id
 
+    # YANGI: SAQLANGAN KINOLAR
     if text == tr("favorites"):
+        con = db()
+        cur = con.cursor()
+
+        cur.execute("""
+            SELECT m.id, m.title
+            FROM favorites f
+            JOIN movies m ON m.id=f.movie_id
+            WHERE f.user_id=?
+            ORDER BY m.title
+        """, (user_id,))
+
+        rows = cur.fetchall()
+        con.close()
+
+        if not rows:
+            await update.message.reply_text(
+                "⭐ Saqlangan kinolaringiz hozircha yo'q."
+            )
+            return
+
+        buttons = [
+            [InlineKeyboardButton(
+                f"⭐ {title}",
+                callback_data=f"m:{movie_id}"
+            )]
+            for movie_id, title in rows
+        ]
+
         await update.message.reply_text(
-            "⭐ Sevimlilar bo'limi hozircha bo'sh."
+            "⭐ Saqlangan Kinolar:",
+            reply_markup=InlineKeyboardMarkup(buttons)
         )
         return
 
+    # YANGI: OBUNA BO'LINGAN SERIALLAR
     if text == tr("my_subscriptions"):
+        con = db()
+        cur = con.cursor()
+
+        cur.execute("""
+            SELECT m.id, m.title
+            FROM movie_subscriptions s
+            JOIN movies m ON m.id=s.movie_id
+            WHERE s.user_id=?
+            ORDER BY m.title
+        """, (user_id,))
+
+        rows = cur.fetchall()
+        con.close()
+
+        if not rows:
+            await update.message.reply_text(
+                "🔔 Siz hali birorta serialga obuna bo'lmagansiz."
+            )
+            return
+
+        buttons = [
+            [InlineKeyboardButton(
+                f"📺 {title}",
+                callback_data=f"m:{movie_id}"
+            )]
+            for movie_id, title in rows
+        ]
+
         await update.message.reply_text(
-            "🔔 Obunalarim bo'limi hozircha bo'sh."
+            "🔔 Siz Obuna bo‘lgan seriallar:",
+            reply_markup=InlineKeyboardMarkup(buttons)
         )
         return
 
