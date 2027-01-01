@@ -26,7 +26,7 @@ from telegram.ext import (
 # 1. SOZLAMALAR
 # ==========================================
 
-TOKEN = "9214560477:AAG42lp4pAQr0h3zC6O2qmPu--jsX_zhmm8", "").strip()
+TOKEN = "9214560477:AAG42lp4pAQr0h3zC6O2qmPu--jsX_zhmm8").strip()
 ADMIN_ID = 5699975660
 DB_NAME = "zeroxy_pro.db"
 
