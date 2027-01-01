@@ -416,6 +416,11 @@ def cancel_keyboard():
 
 async def show_admin_panel(message):
     await message.reply_text(
+        " ",
+        reply_markup=ReplyKeyboardRemove()
+    )
+
+    await message.reply_text(
         "⚙️ Boshqaruv paneliga xush kelibsiz!",
         reply_markup=admin_keyboard()
     )
