@@ -376,17 +376,27 @@ def main_menu_keyboard():
 
 def admin_keyboard():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("➕️ Kino qo'shish", callback_data="admin_add")],
-        [InlineKeyboardButton("📋 Kinolar ro'yxati", callback_data="admin_movies")],
-        [InlineKeyboardButton("🗑 Kino o'chirish", callback_data="admin_delete")],
-        [InlineKeyboardButton("✏️ Kino tahrirlash", callback_data="admin_edit")],
-        [InlineKeyboardButton("📊 Statistika", callback_data="admin_stats")],
-        [InlineKeyboardButton("📢 Reklama", callback_data="admin_broadcast")],
-        [InlineKeyboardButton("🔒 Majburiy obuna", callback_data="admin_sub")],
-        [InlineKeyboardButton("🌐 Tillar", callback_data="admin_languages")],
-        [InlineKeyboardButton("👥 Foydalanuvchilar limiti", callback_data="admin_limit")],
-        [InlineKeyboardButton("👮 Adminlar", callback_data="admin_admins")],
-        [InlineKeyboardButton("✍️ Bot imzosi", callback_data="admin_signature")]
+        [
+            InlineKeyboardButton("➕ Kino qo'shish", callback_data="admin_add"),InlineKeyboardButton("📋 Kinolar ro'yxati", callback_data="admin_movies")
+        ],
+        [
+            InlineKeyboardButton("🗑 Kino o'chirish", callback_data="admin_delete"),InlineKeyboardButton("✏️ Kino tahrirlash", callback_data="admin_edit")
+        ],
+        [
+            InlineKeyboardButton("📊 Statistika", callback_data="admin_stats")
+        ],
+        [
+            InlineKeyboardButton("📢 Reklama", callback_data="admin_broadcast"),InlineKeyboardButton("🔒 Majburiy obuna", callback_data="admin_sub")
+        ],
+        [
+            InlineKeyboardButton("🌐 Tillar", callback_data="admin_languages"),InlineKeyboardButton("👥 Foydalanuvchilar limiti", callback_data="admin_limit")
+        ],
+        [
+            InlineKeyboardButton("👮 Adminlar", callback_data="admin_admins")
+        ],
+        [
+            InlineKeyboardButton("✍️ Bot imzosi", callback_data="admin_signature")
+        ]
     ])
 
 
