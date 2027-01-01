@@ -432,6 +432,12 @@ async def admin(update, context):
         return
 
     context.user_data.clear()
+
+    await update.message.reply_text(
+        "Admin panel ochilmoqda...",
+        reply_markup=ReplyKeyboardRemove()
+    )
+
     await show_admin_panel(update.message)
 
 
